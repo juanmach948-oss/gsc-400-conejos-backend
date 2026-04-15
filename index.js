@@ -187,3 +187,35 @@ app.post("/search-analytics/query", requireGoogleAuth, async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
 });
+app.get("/test-query", requireGoogleAuth, async (req, res) => {
+  try {
+    const auth = await getAuthorizedClient(req);
+
+    const searchconsole = google.searchconsole({
+      version: "v1",
+      auth,
+    });
+
+    const response = await searchconsole.searchanalytics.query({
+      siteUrl: "https://cuervotradicional.com.mx/",
+      requestBody: {
+        startDate: "2026-03-01",
+        endDate: "2026-03-31",
+        dimensions: ["query"],
+        rowLimit: 10,
+      },
+    });
+
+    res.json({
+      ok: true,
+      rows: response.data.rows || [],
+      responseAggregationType: response.data.responseAggregationType || null,
+    });
+  } catch (error) {
+    console.error("Error en /test-query:", error);
+    res.status(500).json({
+      error: "No se pudo consultar Search Analytics",
+      details: error.message,
+    });
+  }
+});
