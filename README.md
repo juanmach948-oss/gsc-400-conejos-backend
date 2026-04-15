@@ -1,0 +1,1 @@
+# conect_gsc_tradi
