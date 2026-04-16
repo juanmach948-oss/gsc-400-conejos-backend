@@ -131,12 +131,23 @@ app.get("/google/callback", async (req, res) => {
   try {
     const code = req.query.code;
 
+    console.log("CALLBACK HIT");
+    console.log("Has code:", !!code);
+
     if (!code) {
       return res.status(400).send("Falta el parámetro code");
     }
 
     const oauth2Client = createOAuthClient();
     const { tokens } = await oauth2Client.getToken(code);
+
+    console.log("Tokens received:", {
+      hasAccessToken: !!tokens.access_token,
+      hasRefreshToken: !!tokens.refresh_token,
+      expiryDate: tokens.expiry_date || null,
+      scope: tokens.scope || null,
+      tokenType: tokens.token_type || null,
+    });
 
     oauth2Client.setCredentials(tokens);
 
@@ -148,7 +159,17 @@ app.get("/google/callback", async (req, res) => {
     const me = await oauth2.userinfo.get();
     const email = me.data.email || null;
 
+    console.log("User email:", email);
+
     await saveTokens(tokens, email);
+
+    const saved = await loadTokens();
+    console.log("Saved in Redis:", {
+      exists: !!saved,
+      hasAccessToken: !!saved?.access_token,
+      hasRefreshToken: !!saved?.refresh_token,
+      email: saved?.email || null,
+    });
 
     res.send(`Cuenta conectada y guardada correctamente: ${email}`);
   } catch (error) {
