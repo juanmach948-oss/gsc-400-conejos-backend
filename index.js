@@ -13,6 +13,9 @@ const PORT = process.env.PORT || 3000;
 const redis = new Redis(process.env.REDIS_URL);
 const TOKEN_KEY = "google_search_console_tokens";
 
+const FIXED_SITE_URL = "https://cuervotradicional.com.mx/";
+const FIXED_PERMISSION_LEVEL = "siteOwner";
+
 const SCOPES = [
   "https://www.googleapis.com/auth/webmasters.readonly",
   "openid",
@@ -112,6 +115,7 @@ app.get("/", (req, res) => {
   res.json({
     ok: true,
     message: "GSC backend funcionando",
+    fixedSite: FIXED_SITE_URL,
   });
 });
 
@@ -131,23 +135,12 @@ app.get("/google/callback", async (req, res) => {
   try {
     const code = req.query.code;
 
-    console.log("CALLBACK HIT");
-    console.log("Has code:", !!code);
-
     if (!code) {
       return res.status(400).send("Falta el parámetro code");
     }
 
     const oauth2Client = createOAuthClient();
     const { tokens } = await oauth2Client.getToken(code);
-
-    console.log("Tokens received:", {
-      hasAccessToken: !!tokens.access_token,
-      hasRefreshToken: !!tokens.refresh_token,
-      expiryDate: tokens.expiry_date || null,
-      scope: tokens.scope || null,
-      tokenType: tokens.token_type || null,
-    });
 
     oauth2Client.setCredentials(tokens);
 
@@ -159,17 +152,7 @@ app.get("/google/callback", async (req, res) => {
     const me = await oauth2.userinfo.get();
     const email = me.data.email || null;
 
-    console.log("User email:", email);
-
     await saveTokens(tokens, email);
-
-    const saved = await loadTokens();
-    console.log("Saved in Redis:", {
-      exists: !!saved,
-      hasAccessToken: !!saved?.access_token,
-      hasRefreshToken: !!saved?.refresh_token,
-      email: saved?.email || null,
-    });
 
     res.send(`Cuenta conectada y guardada correctamente: ${email}`);
   } catch (error) {
@@ -178,22 +161,38 @@ app.get("/google/callback", async (req, res) => {
   }
 });
 
+app.get("/auth-status", async (req, res) => {
+  try {
+    const tokens = await loadTokens();
+
+    res.json({
+      connected: !!tokens,
+      email: tokens?.email || null,
+      hasAccessToken: !!tokens?.access_token,
+      hasRefreshToken: !!tokens?.refresh_token,
+      expiryDate: tokens?.expiry_date || null,
+      fixedSite: FIXED_SITE_URL,
+    });
+  } catch (error) {
+    res.status(500).json({
+      connected: false,
+      error: error.message,
+    });
+  }
+});
+
 app.get("/sites", requireGoogleAuth, async (req, res) => {
   try {
-    const auth = await getAuthorizedClient();
-
-    const searchconsole = google.searchconsole({
-      version: "v1",
-      auth,
-    });
-
-    const response = await searchconsole.sites.list();
-
     const stored = await loadTokens();
 
     res.json({
       user: stored?.email ? { email: stored.email } : null,
-      sites: response.data.siteEntry || [],
+      sites: [
+        {
+          siteUrl: FIXED_SITE_URL,
+          permissionLevel: FIXED_PERMISSION_LEVEL,
+        },
+      ],
     });
   } catch (error) {
     console.error("Error listando sitios:", error);
@@ -207,18 +206,19 @@ app.get("/sites", requireGoogleAuth, async (req, res) => {
 app.post("/search-analytics/query", requireGoogleAuth, async (req, res) => {
   try {
     const {
-      siteUrl,
       startDate,
       endDate,
       dimensions = ["query"],
       rowLimit = 25,
     } = req.body;
 
-    if (!siteUrl || !startDate || !endDate) {
+    if (!startDate || !endDate) {
       return res.status(400).json({
-        error: "siteUrl, startDate y endDate son obligatorios",
+        error: "startDate y endDate son obligatorios",
       });
     }
+
+    const siteUrl = FIXED_SITE_URL;
 
     const auth = await getAuthorizedClient();
 
@@ -265,7 +265,7 @@ app.get("/test-query", requireGoogleAuth, async (req, res) => {
     });
 
     const response = await searchconsole.searchanalytics.query({
-      siteUrl: "https://cuervotradicional.com.mx/",
+      siteUrl: FIXED_SITE_URL,
       requestBody: {
         startDate: "2026-03-01",
         endDate: "2026-03-31",
@@ -276,6 +276,7 @@ app.get("/test-query", requireGoogleAuth, async (req, res) => {
 
     res.json({
       ok: true,
+      fixedSite: FIXED_SITE_URL,
       rows: response.data.rows || [],
       responseAggregationType: response.data.responseAggregationType || null,
     });
@@ -287,20 +288,23 @@ app.get("/test-query", requireGoogleAuth, async (req, res) => {
     });
   }
 });
+
 app.get("/debug-redis", async (req, res) => {
   try {
-    const raw = await redis.get("google_search_console_tokens");
+    const raw = await redis.get(TOKEN_KEY);
     res.json({
       hasRedisUrl: !!process.env.REDIS_URL,
       tokenKeyExists: !!raw,
-      raw: raw ? JSON.parse(raw) : null
+      raw: raw ? JSON.parse(raw) : null,
+      fixedSite: FIXED_SITE_URL,
     });
   } catch (error) {
     res.status(500).json({
-      error: error.message
+      error: error.message,
     });
   }
 });
+
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en puerto ${PORT}`);
 });
