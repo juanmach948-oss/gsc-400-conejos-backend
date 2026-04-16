@@ -266,7 +266,20 @@ app.get("/test-query", requireGoogleAuth, async (req, res) => {
     });
   }
 });
-
+app.get("/debug-redis", async (req, res) => {
+  try {
+    const raw = await redis.get("google_search_console_tokens");
+    res.json({
+      hasRedisUrl: !!process.env.REDIS_URL,
+      tokenKeyExists: !!raw,
+      raw: raw ? JSON.parse(raw) : null
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: error.message
+    });
+  }
+});
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en puerto ${PORT}`);
 });
