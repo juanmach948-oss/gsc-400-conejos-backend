@@ -172,6 +172,7 @@ app.get("/auth-status", async (req, res) => {
       hasRefreshToken: !!tokens?.refresh_token,
       expiryDate: tokens?.expiry_date || null,
       fixedSite: FIXED_SITE_URL,
+      scope: tokens?.scope || null,
     });
   } catch (error) {
     res.status(500).json({
@@ -219,7 +220,6 @@ app.post("/search-analytics/query", requireGoogleAuth, async (req, res) => {
     }
 
     const siteUrl = FIXED_SITE_URL;
-
     const auth = await getAuthorizedClient();
 
     const searchconsole = google.searchconsole({
@@ -300,6 +300,23 @@ app.get("/debug-redis", async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
+      error: error.message,
+    });
+  }
+});
+
+app.get("/reset-tokens", async (req, res) => {
+  try {
+    await redis.del(TOKEN_KEY);
+    res.json({
+      ok: true,
+      message: "Tokens borrados correctamente",
+      tokenKey: TOKEN_KEY,
+      fixedSite: FIXED_SITE_URL,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
       error: error.message,
     });
   }
