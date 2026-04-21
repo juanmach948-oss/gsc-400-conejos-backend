@@ -15,11 +15,6 @@ const TOKEN_KEY = "google_search_console_tokens_creyente";
 
 const FIXED_SITE_URL = "https://mezcalcreyente.com.mx/";
 const FIXED_PERMISSION_LEVEL = "siteOwner";
-res.json({
-  ok: true,
-  message: "GSC backend Creyente funcionando",
-  fixedSite: FIXED_SITE_URL,
-});
 
 const SCOPES = [
   "https://www.googleapis.com/auth/webmasters.readonly",
