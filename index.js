@@ -11,10 +11,15 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 const redis = new Redis(process.env.REDIS_URL);
-const TOKEN_KEY = "google_search_console_tokens";
+const TOKEN_KEY = "google_search_console_tokens_creyente";
 
-const FIXED_SITE_URL = "https://cuervotradicional.com.mx/";
+const FIXED_SITE_URL = "https://mezcalcreyente.com.mx/";
 const FIXED_PERMISSION_LEVEL = "siteOwner";
+res.json({
+  ok: true,
+  message: "GSC backend Creyente funcionando",
+  fixedSite: FIXED_SITE_URL,
+});
 
 const SCOPES = [
   "https://www.googleapis.com/auth/webmasters.readonly",
@@ -114,7 +119,7 @@ async function getAuthorizedClient() {
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-    message: "GSC backend funcionando",
+   message: "GSC backend Creyente funcionando",
     fixedSite: FIXED_SITE_URL,
   });
 });
