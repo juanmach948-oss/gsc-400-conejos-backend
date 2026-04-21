@@ -119,7 +119,7 @@ async function getAuthorizedClient() {
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-   message: "GSC backend Creyente funcionando",
+    message: "GSC backend Creyente funcionando",
     fixedSite: FIXED_SITE_URL,
   });
 });
