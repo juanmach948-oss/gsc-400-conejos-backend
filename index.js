@@ -16,8 +16,11 @@ const TOKEN_KEY = "google_search_console_tokens_centenario";
 const FIXED_SITE_URL = "https://tequilacentenario.com.mx/";
 const FIXED_PERMISSION_LEVEL = "siteOwner";
 
+const GA4_PROPERTY_ID = process.env.GA4_PROPERTY_ID;
+
 const SCOPES = [
   "https://www.googleapis.com/auth/webmasters.readonly",
+  "https://www.googleapis.com/auth/analytics.readonly",
   "openid",
   "https://www.googleapis.com/auth/userinfo.email",
 ];
@@ -109,6 +112,74 @@ async function getAuthorizedClient() {
   await saveTokens(refreshed, stored.email || null);
 
   return oauth2Client;
+}
+
+function formatGa4Response(response) {
+  const dimensionHeaders = response.data.dimensionHeaders || [];
+  const metricHeaders = response.data.metricHeaders || [];
+  const rows = response.data.rows || [];
+
+  return rows.map((row) => {
+    const dimensions = {};
+    const metrics = {};
+
+    dimensionHeaders.forEach((header, index) => {
+      dimensions[header.name] = row.dimensionValues?.[index]?.value || "";
+    });
+
+    metricHeaders.forEach((header, index) => {
+      metrics[header.name] = row.metricValues?.[index]?.value || "0";
+    });
+
+    return {
+      dimensions,
+      metrics,
+    };
+  });
+}
+
+async function runGa4Report({
+  startDate,
+  endDate,
+  dimensions = ["date"],
+  metrics = ["sessions", "totalUsers", "screenPageViews"],
+  limit = 25,
+}) {
+  if (!GA4_PROPERTY_ID) {
+    throw new Error("Falta GA4_PROPERTY_ID");
+  }
+
+  const auth = await getAuthorizedClient();
+
+  const analyticsdata = google.analyticsdata({
+    version: "v1beta",
+    auth,
+  });
+
+  const response = await analyticsdata.properties.runReport({
+    property: `properties/${GA4_PROPERTY_ID}`,
+    requestBody: {
+      dateRanges: [
+        {
+          startDate,
+          endDate,
+        },
+      ],
+      dimensions: dimensions.map((name) => ({ name })),
+      metrics: metrics.map((name) => ({ name })),
+      limit,
+    },
+  });
+
+  return {
+    propertyId: GA4_PROPERTY_ID,
+    startDate,
+    endDate,
+    dimensions,
+    metrics,
+    rowCount: response.data.rowCount || 0,
+    rows: formatGa4Response(response),
+  };
 }
 
 app.get("/", (req, res) => {
@@ -318,6 +389,92 @@ app.get("/reset-tokens", async (req, res) => {
     res.status(500).json({
       ok: false,
       error: error.message,
+    });
+  }
+});
+
+app.get("/ga4/auth-status", requireGoogleAuth, async (req, res) => {
+  try {
+    const tokens = await loadTokens();
+    const scope = tokens?.scope || "";
+
+    res.json({
+      ok: true,
+      ga4Connected: scope.includes(
+        "https://www.googleapis.com/auth/analytics.readonly"
+      ),
+      propertyId: GA4_PROPERTY_ID || null,
+      email: tokens?.email || null,
+      scope,
+      fixedSite: FIXED_SITE_URL,
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      ga4Connected: false,
+      error: error.message,
+    });
+  }
+});
+
+app.get("/ga4/test-report", requireGoogleAuth, async (req, res) => {
+  try {
+    const result = await runGa4Report({
+      startDate: "30daysAgo",
+      endDate: "yesterday",
+      dimensions: ["sessionDefaultChannelGroup"],
+      metrics: ["sessions", "totalUsers", "screenPageViews"],
+      limit: 10,
+    });
+
+    res.json({
+      ok: true,
+      report: result,
+    });
+  } catch (error) {
+    console.error("Error en /ga4/test-report:", error);
+    res.status(500).json({
+      ok: false,
+      error: "No se pudo consultar GA4",
+      details: error.message,
+    });
+  }
+});
+
+app.post("/ga4/report", requireGoogleAuth, async (req, res) => {
+  try {
+    const {
+      startDate,
+      endDate,
+      dimensions = ["date"],
+      metrics = ["sessions", "totalUsers", "screenPageViews"],
+      limit = 25,
+    } = req.body;
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({
+        error: "startDate y endDate son obligatorios",
+      });
+    }
+
+    const result = await runGa4Report({
+      startDate,
+      endDate,
+      dimensions,
+      metrics,
+      limit,
+    });
+
+    res.json({
+      ok: true,
+      report: result,
+    });
+  } catch (error) {
+    console.error("Error en /ga4/report:", error);
+    res.status(500).json({
+      ok: false,
+      error: "No se pudo consultar GA4",
+      details: error.message,
     });
   }
 });
