@@ -11,9 +11,9 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 const redis = new Redis(process.env.REDIS_URL);
-const TOKEN_KEY = "google_search_console_tokens_1800";
+const TOKEN_KEY = "google_search_console_tokens_dobel";
 
-const FIXED_SITE_URL = "https://tequila1800.mx/";
+const FIXED_SITE_URL = "https://maestrodobel.com.mx/";
 const FIXED_PERMISSION_LEVEL = "siteOwner";
 
 const GA4_PROPERTY_ID = process.env.GA4_PROPERTY_ID;
@@ -185,7 +185,7 @@ async function runGa4Report({
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-    message: "GSC backend Tequila 1800 funcionando",
+    message: "GSC backend Maestro Dobel funcionando",
     fixedSite: FIXED_SITE_URL,
   });
 });
