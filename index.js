@@ -11,9 +11,9 @@ app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 const redis = new Redis(process.env.REDIS_URL);
-const TOKEN_KEY = "google_search_console_tokens_bushmills";
+const TOKEN_KEY = "google_search_console_tokens_400_conejos";
 
-const FIXED_SITE_URL = "https://bushmills.com.mx/";
+const FIXED_SITE_URL = "https://400conejos.mx/";
 const FIXED_PERMISSION_LEVEL = "siteOwner";
 
 const GA4_PROPERTY_ID = process.env.GA4_PROPERTY_ID;
@@ -185,7 +185,7 @@ async function runGa4Report({
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-    message: "GSC backend Bushmills funcionando",
+    message: "GSC backend 400 Conejos funcionando",
     fixedSite: FIXED_SITE_URL,
   });
 });
